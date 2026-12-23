@@ -56,8 +56,18 @@ aside{border-color:var(--warn)}
 aside b,.warn{color:var(--warn)}
 aside b{margin-right:12px}
 .ok{color:var(--good)}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
-.cards section{display:flex;flex-direction:column}
+/* Hidden sections do not participate in row sizing. */
+.cards{display:flex;flex-wrap:wrap;gap:16px}
+.cards section{display:flex;flex-direction:column;flex:1 1 100%;container-type:inline-size}
+@media(min-width:640px){
+ .cards section{flex-basis:calc((100% - 16px)/2)}
+ .cards section:nth-child(1 of :not([hidden])):nth-last-child(1 of :not([hidden])){flex-grow:0}
+}
+@media(min-width:1000px){
+ /* Three, five or six cards start with thirds. Flex growth fills the final pair. */
+ .cards:has(> :nth-child(3 of :not([hidden])):nth-last-child(1 of :not([hidden]))) section,
+ .cards:has(> :nth-child(5 of :not([hidden]))) section{flex-basis:calc((100% - 32px)/3)}
+}
 dl div{display:grid;grid-template-columns:38% 1fr;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
 dd,code{font:13px/1.5 var(--mono)}
 .life{margin-top:auto;padding-top:16px}
@@ -74,7 +84,14 @@ footer div{margin-right:auto}footer h2{margin:0}
 footer a{color:var(--accent);background:var(--bg);font:600 14px var(--mono)}
 .empty{margin:40px auto;padding:clamp(20px,5vw,64px);text-align:center}
 .empty p{margin:12px 0}
-@media(min-width:1370px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container (max-width:300px){
+ dl div{grid-template-columns:1fr;gap:3px}
+ .life div{flex-wrap:wrap;gap:4px}
+}
+@container (min-width:430px){
+ dl div{grid-template-columns:34% 1fr;padding-block:12px}
+ dt,dd{font-size:14px}
+}
 @media(max-width:720px){
  main{margin-top:15px}
  .search{display:grid;grid-template-columns:1fr auto;gap:10px}
