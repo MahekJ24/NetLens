@@ -55,7 +55,7 @@ NetLens opens a new connection for each hop. Timings reflect the network of the 
 - **Local use only.** Keep the app bound to localhost. Each inspection sends real GET requests to the destination. Only inspect sites you have permission to check.
 - **Avoid sensitive URLs.** The local app receives the full input. It omits query strings and fragments from outbound requests at every hop, so links that depend on query parameters may behave differently. NetLens stores no inspection history.
 - **Network limits.** NetLens supports HTTP on port 80 and HTTPS on port 443. It checks resolved addresses at each hop, rejects private destinations, and attempts only the first public IPv4 address. IPv6-only sites are unsupported.
-- **Redirect limit.** Each inspection makes up to five requests, including the initial request.
+- **Redirect limit.** Each inspection makes up to five requests to the target, including the initial request.
 
 ## Development
 
@@ -70,3 +70,25 @@ python manage.py test -v 2
 ```sh
 docker run --rm netlens python manage.py test -v 2
 ```
+
+## Optional infrastructure details
+
+Select **Include network, registration and DNS details** to enrich the last validated host. The default inspection works without these services. Extra lookup time is excluded from the waterfall.
+
+- RIPEstat receives the selected IPv4 address and returns routing information. NetLens shows the network prefix, announcing AS numbers and first AS holder. A possible host is a best-effort match against selected network names. CDN indicators suppress this estimate. Neither an AS holder nor a CDN identifies the origin with certainty.
+- NetLens uses a bundled public suffix list and IANA's RDAP directory to find the registry for a registrable domain. The registry receives the domain. Registrar, dates, status and DNSSEC delegation data depend on registry coverage. Personal contacts are excluded.
+- The configured resolver receives A, AAAA, CNAME and CAA queries for the host, MX, NS, TXT and SOA for the registrable domain (or host), and PTR for the selected IP. Each record type includes the queried name, result status, TTL in seconds and up to ten answers of 512 characters each.
+
+For each hop, the report includes selected HTTP headers, cache indicators, and a TLS summary when verified. The certificate fingerprint is SHA-256 over the leaf certificate. The HTTP version is the one used for this request. CDN estimates use response headers. Missing data can mean an unsupported field, a failed lookup or an omitted header. HTTP header values are limited to 512 characters.
+
+## Report formats · version 1.0
+
+Use the download links above the results. All three files come from one snapshot without repeating requests. Filenames follow `netlens-YYYYMMDDTHHMMSSZ.ext` in UTC. Review paths, DNS text and response metadata before sharing. There is no report history.
+
+| Format | Fixed layout |
+| --- | --- |
+| PDF | A4 portrait. Each hop starts on a new page with the timestamp, HTTP status, URL, timing waterfall and grouped details. The first page includes the measured total and any error. Missing fields are omitted. |
+| CSV | UTF-8 with BOM, comma separator, one field per row. Columns in order are `schema_version,generated_utc,hop,url,section,field,value,unit`. Hop 0 contains report metadata. Requests start at 1. Missing values are empty. Potential formula values are prefixed with an apostrophe. |
+| JSON | UTF-8 object with `schema_version`, `generated_utc`, `error`, `measured_ms`, `lookup_status` and an ordered `hops` array. Each hop contains `url`, `status`, `total_ms`, `phases` and `sections`. Missing scalar values are null. |
+
+Each phase has a name, duration in milliseconds, percentage of its hop and starting percentage. The measured total sums completed hops only. Sections follow Connection, Server, Delivery and TLS, then optional Network, Registration and DNS groups on the last hop. Lookup status indicates whether enrichment was disabled, skipped or requested. Partial reports remain downloadable when at least one hop was recorded.

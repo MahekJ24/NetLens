@@ -1,2 +1,6 @@
 Django==5.2.20
 gunicorn==27.0.1
+dnspython==2.9.2
+reportlab==4.4.10
+tldextract==5.4.0
+requests==2.34.2

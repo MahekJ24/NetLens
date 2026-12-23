@@ -39,10 +39,16 @@ class Tests(unittest.TestCase):
         resolve.side_effect = [(["8.8.8.8"], "8.8.8.8"), ValueError()]
         tls = context.return_value.wrap_socket.return_value
         tls.version.return_value = "TLSv1.3"
-        tls.getpeercert.return_value = {
-            "issuer": ((("organizationName", "Example CA"),),),
-            "notAfter": "Jan  1 00:00:00 2030 GMT",
-        }
+        tls.cipher.return_value = ("TLS_AES_128_GCM_SHA256",)
+        tls.getpeercert.side_effect = [
+            {
+                "subject": (),
+                "notBefore": "Jan  1 00:00:00 2025 GMT",
+                "issuer": ((("organizationName", "Example CA"),),),
+                "notAfter": "Jan  1 00:00:00 2030 GMT",
+            },
+            b"test",
+        ]
         conn = connection.return_value
         response = conn.getresponse.return_value.__enter__.return_value
         response.status = 302

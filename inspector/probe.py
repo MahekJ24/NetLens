@@ -1,6 +1,7 @@
 """One public URL, one request per hop, no response bodies stored."""
 
 import http.client
+import hashlib
 import ipaddress
 import re
 import socket
@@ -73,7 +74,19 @@ def inspect_url(raw):
                         protocol=conn.sock.version(),
                         issuer=issuer.get("organizationName")
                         or issuer.get("commonName"),
-                        expires=expires.date(),
+                        expires=expires.isoformat(),
+                        valid_from=datetime.fromtimestamp(
+                            ssl.cert_time_to_seconds(cert["notBefore"]), timezone.utc
+                        ).isoformat(),
+                        subject=dict(
+                            pair for group in cert["subject"] for pair in group
+                        ).get("commonName"),
+                        serial=cert.get("serialNumber"),
+                        fingerprint_sha256=hashlib.sha256(
+                            conn.sock.getpeercert(binary_form=True)
+                        ).hexdigest(),
+                        cipher=conn.sock.cipher()[0],
+                        hostname_verified=True,
                         days=(expires - datetime.now(timezone.utc)).days,
                     )
                 ready = time.monotonic()
@@ -88,15 +101,35 @@ def inspect_url(raw):
                     location = response.getheader("Location")
                     hop.update(
                         status=response.status,
-                        server=response.getheader("Server", "—"),
-                        mime=response.getheader("Content-Type", "—"),
+                        version={10: "HTTP/1.0", 11: "HTTP/1.1"}.get(response.version),
+                        headers={
+                            k: (response.getheader(k) or "")[:512].strip() or None
+                            for k in (
+                                "Server",
+                                "Content-Type",
+                                "Content-Length",
+                                "Content-Encoding",
+                                "Connection",
+                                "Last-Modified",
+                                "ETag",
+                                "Cache-Control",
+                                "Age",
+                                "Expires",
+                                "CF-Cache-Status",
+                                "X-Cache",
+                                "Via",
+                                "CF-Ray",
+                                "X-Amz-Cf-Id",
+                                "X-Vercel-Id",
+                            )
+                        },
                     )
             finally:
                 conn.close()
             total = end - start
             hop["total"] = round(total * 1000, 1)
             hop["phases"] = [
-                (label, round(t * 1000, 1), int(100 * t / total))
+                (label, round(t * 1000, 1), round(100 * t / total, 2))
                 for label, t in [
                     ("DNS", dns - start),
                     ("TCP", tcp - dns),
