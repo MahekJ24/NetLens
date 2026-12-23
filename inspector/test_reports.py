@@ -37,6 +37,11 @@ class ReportTests(TestCase):
             "/", {"url": "https://www.example.com/docs?token=secret"}
         )
         self.assertEqual(page.status_code, 200)
+        self.assertNotIn(b"<details", page.content)
+        self.assertLess(
+            page.content.index(b'id="hop-2"'), page.content.index(b'id="exports"')
+        )
+        self.assertIn(b"SHA-256 fingerprint", page.content)
         inspect.assert_called_once()
         enrich.assert_not_called()
         blobs = [

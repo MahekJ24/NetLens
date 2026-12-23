@@ -1,52 +1,118 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NetLens · URL inspector</title>
-<style>
-*{box-sizing:border-box}body{margin:auto;width:min(92%,890px);background:#10151c;color:#edf3fa;font:16px/1.6 system-ui}header,section,form,article,footer{display:flex;align-items:center;gap:14px}header,footer{justify-content:space-between;padding:24px 0;border-bottom:1px solid #303743}strong{font-size:23px;letter-spacing:-1px}em,small{color:#72ebc7;font:13px monospace}h1{font-size:clamp(34px,6vw,58px);letter-spacing:-.055em;margin:8vh 0 0}p,footer,span{color:#abb8ca}p{margin:5px 0 26px}form,article{background:#19212c;border:1px solid #354253;border-radius:15px;padding:9px}input,button{font:inherit;padding:14px;border:0;border-radius:9px}input{flex:1;min-width:0;background:transparent;color:white}button{background:#72ebc7;font-weight:bold;cursor:pointer;color:#0d2824}aside{font-size:14px;color:#abb8ca;margin:14px 0 34px}section{align-items:stretch}article{display:block;flex:1;padding:22px;overflow-wrap:anywhere}h2{font-size:20px;margin:8px 0}article p{margin:0;font-size:14px}details{background:#19212c;border-radius:14px;margin:15px 0;padding:20px;overflow-wrap:anywhere}summary{cursor:pointer;font-weight:bold}summary em{float:right}hr{border:0;border-top:1px solid #354253;margin:20px 0}label{display:grid;grid-template-columns:110px 1fr 85px;align-items:center;font:13px monospace;margin:12px 0;text-align:right}label span{text-align:left}meter{width:100%;accent-color:#72ebc7}footer{font:12px monospace;margin-top:60px;border:0;border-top:1px solid #303743}output{color:#ffbc89} @media(max-width:600px){section{display:grid}form{gap:0}input,button{padding:12px 7px}}
-form{display:block;background:none;border:0;padding:0}
-.search,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.search{padding:7px;background:#19212c;border:1px solid #42536a;border-radius:14px}
-.opt{display:block;text-align:left;font:14px system-ui;margin:18px 0 5px}
-a{color:#72ebc7;border:1px solid #416257;border-radius:7px;padding:5px 14px;text-decoration:none}
-nav span{margin-right:auto;font:12px monospace}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;align-items:start}
-.grid article{background:#111922;padding:15px}
-dl{margin:8px 0 0;font-size:14px}
-dl div{display:grid;grid-template-columns:40% 1fr;border-top:1px solid #273544;padding:6px 0;gap:6px}
-dt{color:#abb8ca}dd{margin:0}
-.phase{display:grid;grid-template-columns:100px 1fr 80px;align-items:center;font:12px monospace;margin:10px 0}
-.phase b{text-align:right}.phase div{background:#2a3747;height:9px;border-radius:5px;overflow:hidden}
-i{display:block;background:#72ebc7;height:100%}i.p2{background:#79bcff}i.p3{background:#c6a5ff}i.p4{background:#ffc47a}
-</style>
-<header><strong><em>◉</em> NetLens</strong><small>URL INSPECTOR / 02</small></header>
-<main><h1>Trace a URL.</h1><p>Follow redirects, check certificates and see where the time goes.</p>
-<form method="post" onsubmit="this.querySelector('button').textContent='Checking…'">{% csrf_token %}
-<div class="search"><input aria-label="Public URL" name="url" required maxlength="2048" placeholder="https://example.com" value="{{ report.hops.0.url }}" autocomplete="off"><button>Inspect ↗</button></div>
-<label class="opt"><input type="checkbox" name="extended" {% if extended %}checked{% endif %}> Include network, registration and DNS details for the last host</label>
-<aside>Optional lookups send the IP to RIPEstat, the domain to its registry via IANA's directory, and DNS queries to your resolver. Avoid sensitive URLs. Queries and fragments are omitted.</aside>
-</form>
-{% if report.error %}<p><output>{{ report.error }}</output></p>{% endif %}
-{% if files %}
-<nav><span>{{ report.generated_utc }} · {{ report.measured_ms }} ms measured</span>
-{% for file in files %}<a href="{{ file.href }}" download="{{ file.name }}">{{ file.ext }} ↓</a>{% endfor %}</nav>
-{% for h in report.hops %}
-<details {% if forloop.last %}open{% endif %}><summary><em>{% if h.total_ms != None %}{{ h.total_ms }} ms{% endif %}</em>{{ forloop.counter }} / {{ h.status|default:"Incomplete" }} · {{ h.url }}</summary>
-<hr>
-{% for phase in h.phases %}
-<div class="phase"><span>{{ phase.name }}</span><div><i class="p{{ forloop.counter }}" style="margin-left:{{ phase.start_percent }}%;width:{{ phase.percent }}%"></i></div><b>{{ phase.ms }} ms</b></div>
-{% endfor %}
-<aside>Each bar starts where the previous phase ends. Times exclude extra lookups. CDN and host labels are estimates. A dash means unavailable or inapplicable.</aside>
-<div class="grid">
-{% for section,fields in h.sections.items %}
-<article><small>{{ section|upper }}</small><dl>
-{% for key,value in fields.items %}<div><dt>{{ key }}</dt><dd>{{ value|default_if_none:"—" }}</dd></div>{% endfor %}
-</dl></article>{% endfor %}
-</div></details>
-{% endfor %}
-{% else %}
-<section>
-<article><small>01 / NETWORK</small><h2>Who serves it?</h2><p>Check the selected IP, network operator and DNS records.</p></article>
-<article><small>02 / TLS</small><h2>Is it verified?</h2><p>Review the certificate, expiry date and negotiated cipher.</p></article>
-<article><small>03 / HTTP</small><h2>Where does it go?</h2><p>Compare redirect hops, cache headers and request timings.</p></article></section>
-{% endif %}
-</main><footer>NetLens / Django<span>Measured from the server · No history</span></footer></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>NetLens · URL inspector</title>
+  <style>{% include "inspector/styles.css" %}</style>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
+</svg>
+<header id="top">
+  <div class="wrap bar">
+    <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="14" cy="14" r="10"/><path d="m21 21 8 8M4 14h6l3-5 3 10 3-5h5"/></svg>NetLens</a>
+    <span class="tag">Local inspector</span>
+  </div>
+</header>
+<main class="wrap">
+  <section class="hero">
+    <svg class="art" viewBox="0 0 420 230" aria-hidden="true">
+      <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1" fill="#a7bcff" stroke="none"/></pattern></defs>
+      <path fill="url(#dots)" opacity=".35" stroke="none" d="M30 0h390v230H30z"/>
+      <g transform="translate(280 130) rotate(-22)" stroke="#8f9eff" stroke-width="1">
+        <g opacity=".54"><circle r="112"/><ellipse rx="72" ry="112"/><ellipse rx="30" ry="112"/><ellipse rx="112" ry="40"/><ellipse rx="112" ry="75"/><path d="M-112 0H112"/></g>
+        <ellipse rx="180" ry="52" stroke="#80e4df"/><circle cx="-145" cy="-31" r="5" fill="#80e4df" stroke="none"/>
+        <circle cx="104" cy="42" r="5" fill="#fff"/>
+      </g>
+    </svg>
+    <h1>Inspect a URL</h1>
+    <p>Trace redirects, verify TLS and measure response times.</p>
+    <form method="post" id="inspect">{% csrf_token %}
+      <div class="search">
+        <svg aria-hidden="true"><use href="#globe"/></svg>
+        <input type="text" name="url" aria-label="Public URL" inputmode="url" required maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://example.com" value="{{ report.hops.0.url }}">
+        <button><span>Inspect</span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      </div>
+      <label><input type="checkbox" name="extended" {% if extended %}checked{% endif %}>Include network, registration and DNS details</label>
+      <p class="note">Optional lookups share IP and domain data with RIPEstat, registry services and your DNS resolver.</p>
+    </form>
+  </section>
+  {% if report.error %}<p class="error" role="alert">{{ report.error }}</p>{% endif %}
+  {% if files %}
+    <div class="heading"><h2>Inspection report</h2><time datetime="{{ report.generated_utc }}">{{ report.generated_utc|cut:"Z"|slice:":10" }} · {{ report.generated_utc|slice:"11:19" }} UTC</time></div>
+    <nav aria-label="Report navigation">
+      <strong>{{ report.measured_ms }} ms measured</strong>
+      {% if results|length > 1 %}{% for hop in results %}<a href="#hop-{{ forloop.counter }}">Hop {{ forloop.counter }} · {{ hop.status|default:"Incomplete" }}</a>{% endfor %}{% endif %}
+      <a href="#exports">Jump to downloads ↓</a>
+    </nav>
+    {% for hop in results %}
+      <article id="hop-{{ forloop.counter }}">
+        <div class="target">
+          <div class="meta">Hop {{ forloop.counter }} of {{ results|length }}
+            <span class="status {% if not hop.status or hop.status >= 400 %}failed{% elif hop.status >= 300 %}redirect{% endif %}">{% if hop.status %}HTTP {{ hop.status }}{% else %}Incomplete{% endif %}</span>
+          </div>
+          <h3>{{ hop.url }}</h3>
+        </div>
+        {% if hop.phases %}
+        <figure>
+          <figcaption>Request timing <strong>{{ hop.total_ms }} ms</strong></figcaption>
+          <div class="timeline" aria-hidden="true">{% for phase in hop.phases %}<span class="c{{ forloop.counter }}" style="flex-grow:{{ phase.percent }}"></span>{% endfor %}</div>
+          <div class="axis" aria-hidden="true"><span>0 ms</span><span>25%</span><span>50%</span><span>75%</span><span>{{ hop.total_ms }} ms</span></div>
+          <ol>{% for phase in hop.phases %}
+            <li class="c{{ forloop.counter }}"><span>{{ phase.name }}</span><b>{{ phase.ms }} ms</b> <small>{{ phase.percent }}%</small></li>
+          {% endfor %}</ol>
+          <p>Phases run from left to right. Timing ends when response headers arrive and excludes optional lookups.</p>
+        </figure>
+        {% endif %}
+        {% for title,rows in hop.groups %}
+        <section class="group">
+          <h4>{{ title }}</h4>
+          <dl>{% for label,value in rows %}
+            <div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+          {% empty %}<div><dt>Details</dt><dd class="missing">Unavailable</dd></div>{% endfor %}</dl>
+        </section>
+        {% endfor %}
+      </article>
+    {% endfor %}
+    <p class="hint">CDN and hosting labels are estimates. Only available fields are shown.</p>
+    <section id="exports">
+      <h2>Download report</h2>
+      <p>All formats include the same inspection. Review URLs and DNS records before sharing.</p>
+      <div class="files">
+        {% for file in files %}
+          <a href="{{ file.href }}" download="{{ file.name }}" aria-label="Download {{ file.ext }} report">
+            <b class="{{ file.ext }}">{{ file.ext }}</b>
+            <span>{% if file.ext == "JSON" %}Structured data{% elif file.ext == "CSV" %}Spreadsheet{% else %}Print report{% endif %}</span>
+            <svg aria-hidden="true"><use href="#download"/></svg>
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+  {% else %}
+    <section class="features">
+      <div><svg aria-hidden="true"><use href="#globe"/></svg><h2>Network</h2><p>See which IP answered and follow each redirect.</p></div>
+      <div><svg aria-hidden="true"><use href="#lock"/></svg><h2>Certificate</h2><p>Check the issuer, expiry date and negotiated TLS version.</p></div>
+      <div><svg aria-hidden="true"><use href="#clock"/></svg><h2>Timing</h2><p>Compare DNS, TCP, TLS and HTTP durations for each hop.</p></div>
+    </section>
+  {% endif %}
+</main>
+<footer class="wrap">No inspection history · Query strings and fragments omitted <a href="#top">Back to top ↑</a></footer>
+<script>
+  const form = document.querySelector('#inspect');
+  form.addEventListener('submit', () => {
+    form.querySelector('button span').textContent = 'Checking…';
+    form.querySelector('button').disabled = true;
+  });
+  window.addEventListener('pageshow', () => {
+    form.querySelector('button span').textContent = 'Inspect';
+    form.querySelector('button').disabled = false;
+  });
+</script>
+</body>
+</html>

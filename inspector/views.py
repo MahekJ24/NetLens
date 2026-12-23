@@ -2,6 +2,7 @@ from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 from .probe import inspect_url
 from .reports import snapshot, downloads
+from .presentation import display_hops
 
 
 @require_http_methods(["GET", "POST"])
@@ -13,6 +14,7 @@ def home(request):
         report = snapshot(hops, error, extended)
         context = dict(
             report=report,
+            results=list(display_hops(report)),
             extended=extended,
             files=list(downloads(report)) if hops else [],
         )

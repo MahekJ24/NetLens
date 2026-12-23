@@ -39,7 +39,7 @@ Open [NetLens on port 8000](http://127.0.0.1:8000/).
 
 ## Reading a report
 
-Enter a URL such as `https://example.com` and select **Inspect**. NetLens defaults to HTTPS when the scheme is omitted. Expand a hop to see its details.
+Enter a URL such as `https://example.com` and select **Inspect**. NetLens defaults to HTTPS when the scheme is omitted. Every hop is visible. Use the hop links to jump between redirects.
 
 | Section | What it shows |
 | --- | --- |
@@ -83,7 +83,7 @@ For each hop, the report includes selected HTTP headers, cache indicators, and a
 
 ## Report formats · version 1.0
 
-Use the download links above the results. All three files come from one snapshot without repeating requests. Filenames follow `netlens-YYYYMMDDTHHMMSSZ.ext` in UTC. Review paths, DNS text and response metadata before sharing. There is no report history.
+Use the download buttons below the final hop. All three files come from one snapshot without repeating requests. Filenames follow `netlens-YYYYMMDDTHHMMSSZ.ext` in UTC. Review paths, DNS text and response metadata before sharing. There is no report history.
 
 | Format | Fixed layout |
 | --- | --- |
