@@ -2,7 +2,7 @@
 
 NetLens is a local Django web app that traces a public URL through HTTP redirects. Each hop shows the IP address used, the HTTPS certificate details, and how long it took to receive the response headers. It runs without accounts, a database, or third-party API keys.
 
-For example, if a link redirects twice before returning a `404`, expand each hop to see which server issued each redirect and which path returned the error.
+For example, if a link redirects twice before returning a `404`, use the hop arrows to see which server issued each redirect and which path returned the error.
 
 ## Quick start
 
@@ -15,7 +15,24 @@ cd NetLens
 
 ### Docker
 
-With Docker running, build the image and start the container.
+From the repository root, start Docker Engine or Docker Desktop and run:
+
+```sh
+docker compose up --build -d --wait
+docker compose ps
+```
+
+Open [NetLens](http://127.0.0.1:8080/). Compose builds the local image and maps loopback port 8080 to Gunicorn on container port 8000. Health checks request the dashboard without contacting an external site. Run the first command again after changing code.
+
+```sh
+docker compose exec web python manage.py test
+docker compose logs --tail=50 web
+docker compose down
+```
+
+The last command removes the container and project network. The image remains available. No persistent volume or database is needed.
+
+Alternatively, use Docker directly without Compose. Stop any running instance on port 8080 first.
 
 ```sh
 docker build -t netlens .

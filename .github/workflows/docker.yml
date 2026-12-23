@@ -1,0 +1,20 @@
+name: Docker smoke test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --wait --wait-timeout 90
+      - run: docker compose exec -T web python manage.py test
+      - run: curl -fsS http://127.0.0.1:8080/ | grep -q NetLens
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down
