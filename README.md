@@ -1,57 +1,72 @@
-# NetLens | Local Django URL inspector
+# NetLens
 
-Paste a public URL to inspect DNS answers, TLS certificates, HTTP redirects and per-hop timings. Runs locally without accounts, a database or API keys.
+NetLens is a local Django web app that traces a public URL through HTTP redirects. Each hop shows the IP address used, the HTTPS certificate details, and how long it took to receive the response headers. It runs without accounts, a database, or third-party API keys.
 
-    git clone https://github.com/MahekJ24/NetLens.git
-    cd NetLens
+For example, if a link redirects twice before returning a `404`, expand each hop to see which server issued each redirect and which path returned the error.
 
-Open the cloned NetLens folder in VS Code. Open a terminal there. Start Docker Desktop on your Mac.
+## Quick start
 
-## First deployment
+Clone the repository and choose either Docker or Python. Live checks require internet access.
 
-    docker version
-    docker build -t lens:1 .
-    docker run -d --name lens -p 127.0.0.1:8080:8000 lens:1
-    docker ps
-    docker logs lens
+```sh
+git clone https://github.com/MahekJ24/NetLens.git
+cd NetLens
+```
 
-Check that Docker version prints both client and server. Open http://127.0.0.1:8080 and try https://example.com. Try http://example.com to compare HTTP with HTTPS. A redirect depends on the site. A 404 still means a server answered.
+### Docker
 
-## Understand the build
+With Docker running, build the image and start the container.
 
-Read Dockerfile from top to bottom. FROM supplies Python and Linux. WORKDIR sets the current directory. ENV keeps Python output immediate and avoids bytecode files. COPY and RUN install dependencies before copying application code so source changes can reuse the dependency layer. USER switches to an unprivileged ID. EXPOSE documents the port. CMD starts Gunicorn which loads the application object from netlens/wsgi.py.
+```sh
+docker build -t netlens .
+docker run --rm -p 127.0.0.1:8080:8000 netlens
+```
 
-The final dot in build sends this folder as build context. The tag lens:1 names the image. Run creates a container from that image. Gunicorn listens on all container interfaces. The port mapping publishes it on your Mac's loopback interface only.
+Open [NetLens on port 8080](http://127.0.0.1:8080/).
 
-## Experiments
+### Python
 
-    docker exec lens python manage.py test -v 2
-    docker exec lens id
-    docker stop lens
-    docker ps -a
-    docker start lens
+These commands use Python 3.12 and a POSIX shell.
 
-Refresh while stopped and again after starting. The image remains available. If port 8080 is busy, use 8081 on the left and a fresh container name. Check docker logs lens if startup fails.
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m gunicorn --bind 127.0.0.1:8000 --timeout 50 netlens.wsgi:application
+```
 
-Change the headline in inspector/templates/inspector/home.html. Refresh. The running container still has its original copy. Build a new image and compare both versions.
+Open [NetLens on port 8000](http://127.0.0.1:8000/).
 
-    docker build -t lens:2 .
-    docker run -d --name lens2 -p 127.0.0.1:8081:8000 lens:2
+## Reading a report
 
-Open http://127.0.0.1:8081. When finished, remove the two lab containers.
+Enter a URL such as `https://example.com` and select **Inspect**. NetLens defaults to HTTPS when the scheme is omitted. Expand a hop to see its details.
 
-    docker rm -f lens lens2
+| Section | What it shows |
+| --- | --- |
+| DNS | Addresses returned by the system resolver and the IPv4 address selected for the connection |
+| Certificate | Negotiated TLS version, certificate issuer, expiry date, and full days remaining for verified HTTPS connections |
+| HTTP | Status code, server header, and content type when available |
+| Timing | Time spent resolving DNS, connecting over TCP, setting up TLS, and waiting for HTTP response headers |
 
-## Optional Python-only run
+NetLens opens a new connection for each hop. Timings reflect the network of the machine or container running Django. DNS results may be cached. Measurement ends when the response headers arrive, before the page body downloads or a browser renders the page.
 
-    python3 -m venv .venv
-    source .venv/bin/activate
-    python -m pip install -r requirements.txt
-    python manage.py test -v 2
-    python -m gunicorn --bind 127.0.0.1:8000 --timeout 50 netlens.wsgi:application
+## Scope and privacy
 
-## Scope
+- **Local use only.** Keep the app bound to localhost. Each inspection sends real GET requests to the destination. Only inspect sites you have permission to check.
+- **Avoid sensitive URLs.** The local app receives the full input. It omits query strings and fragments from outbound requests at every hop, so links that depend on query parameters may behave differently. NetLens stores no inspection history.
+- **Network limits.** NetLens supports HTTP on port 80 and HTTPS on port 443. It checks resolved addresses at each hop, rejects private destinations, and attempts only the first public IPv4 address. IPv6-only sites are unsupported.
+- **Redirect limit.** Each inspection makes up to five requests, including the initial request.
 
-The netlens package contains Django settings, routing and WSGI. The inspector app handles form submissions and renders the report. Its probe.py module measures DNS, TCP, TLS setup (including context creation) and time from sending GET through receipt of headers. Each hop uses a new connection. No JavaScript runs and no page body is measured. The OS resolver can cache DNS. Results reflect the container's network. IPv6 addresses may appear but connections require public IPv4. Only the first IPv4 address is tried.
+## Development
 
-For personal localhost use only. Inspect trusted public sites you have permission to check. Requests reach the destination and may trigger actions. Never paste secrets. The local form receives the original URL, while outgoing requests omit queries and fragments, including on redirects. This can change routing. No database, background service, third-party lookup API or account is needed. Do not expose this server publicly.
+The [Django project](netlens/) contains settings, routing, and the WSGI entry point. The [view](inspector/views.py) handles form submissions and renders the [report template](inspector/templates/inspector/home.html). The [network probe](inspector/probe.py) handles URL validation, DNS resolution, TLS verification, HTTP requests, and timing.
+
+Run the [tests](inspector/tests.py) from an activated Python environment or use the Docker image built above. The tests simulate network responses and require no external sites.
+
+```sh
+python manage.py test -v 2
+```
+
+```sh
+docker run --rm netlens python manage.py test -v 2
+```
