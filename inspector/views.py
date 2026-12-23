@@ -7,12 +7,14 @@ from .presentation import display_hops
 
 @require_http_methods(["GET", "POST"])
 def home(request):
-    context = {}
+    context = {"controls": ["Timing", "Connection", "Server", "Delivery", "TLS"]}
     if request.method == "POST":
         extended = request.POST.get("extended") == "on"
         hops, error = inspect_url(request.POST.get("url", "").strip())
         report = snapshot(hops, error, extended)
-        context = dict(
+        if report["lookup_status"] == "requested":
+            context["controls"] += ["Network", "Registration", "DNS"]
+        context.update(
             report=report,
             results=list(display_hops(report)),
             extended=extended,

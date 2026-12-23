@@ -1,5 +1,7 @@
 """Build display labels without changing the report export schema."""
 
+from datetime import datetime
+
 LABELS = {
     "selected_ip": "Selected IP",
     "resolved_addresses": "Resolved addresses",
@@ -17,25 +19,44 @@ LABELS = {
     "Content-Length": "Content length (bytes)",
     "Age": "Cache age (seconds)",
 }
-TITLES = {
-    "Delivery": "CDN & caching",
-    "TLS": "TLS certificate",
-    "Registration": "Domain registration",
-    "Network": "Network provider",
-}
 
 
 def display_hops(report):
     for hop in report["hops"]:
-        groups = []
-        for name, fields in hop["sections"].items():
+        groups, dns = [], []
+        sections = hop["sections"]
+        tls = sections["TLS"]
+        life = None
+        if tls["valid_from"] and tls["expires"]:
+            start = datetime.fromisoformat(tls["valid_from"])
+            end = datetime.fromisoformat(tls["expires"])
+            now = datetime.fromisoformat(report["generated_utc"].replace("Z", "+00:00"))
+            duration = max(1, (end - start).total_seconds())
+            life = dict(
+                start=start.date().isoformat(),
+                end=end.date().isoformat(),
+                days=round(duration / 86400),
+                used=max(
+                    0, min(100, round((now - start).total_seconds() * 100 / duration))
+                ),
+            )
+        mismatch = None
+        for name, fields in sections.items():
+            if name.startswith("DNS "):
+                answers = [v for k, v in fields.items() if k.startswith("answer_")]
+                dns.append(dict(kind=name[4:], answers=answers, **fields))
+                peer = sections["Connection"]["selected_ip"]
+                if name == "DNS A" and answers and peer not in answers:
+                    mismatch = peer
+                continue
             rows = []
             for key, value in fields.items():
-                if value is None:
-                    continue
                 label = LABELS.get(key, key.replace("_", " "))
                 if isinstance(value, bool):
-                    value = "Yes" if value else "No"
+                    value = "✓ Yes" if value else "× No"
                 rows.append((label[0].upper() + label[1:], value))
-            groups.append((TITLES.get(name, name), rows))
-        yield dict(hop, groups=groups)
+            groups.append((name, rows))
+        ticks = [round((hop["total_ms"] or 0) * i / 4, 1) for i in (1, 2, 3)]
+        yield dict(
+            hop, ticks=ticks, groups=groups, dns=dns, life=life, mismatch=mismatch
+        )

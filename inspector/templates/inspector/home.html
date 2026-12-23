@@ -1,118 +1,116 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>NetLens · URL inspector</title>
-  <style>{% include "inspector/styles.css" %}</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetLens · URL inspector</title>
+<style>{% include "inspector/styles.css" %}</style>
 </head>
 <body>
-<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
-  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
-  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
-  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
-  <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
-</svg>
-<header id="top">
-  <div class="wrap bar">
-    <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="14" cy="14" r="10"/><path d="m21 21 8 8M4 14h6l3-5 3 10 3-5h5"/></svg>NetLens</a>
-    <span class="tag">Local inspector</span>
+<main>
+<form method="post">{% csrf_token %}
+  <div class="search">
+    <a href="/" class="brand">NetLens</a>
+    <input type="text" name="url" aria-label="Public URL" required maxlength="2048" spellcheck="false" autocomplete="off" placeholder="https://example.com" value="{{ report.hops.0.url }}">
+    <button class="primary">Inspect</button>
+    <button type="button" id="theme" aria-label="Switch theme" title="Switch theme">☼</button>
   </div>
-</header>
-<main class="wrap">
-  <section class="hero">
-    <svg class="art" viewBox="0 0 420 230" aria-hidden="true">
-      <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1" fill="#a7bcff" stroke="none"/></pattern></defs>
-      <path fill="url(#dots)" opacity=".35" stroke="none" d="M30 0h390v230H30z"/>
-      <g transform="translate(280 130) rotate(-22)" stroke="#8f9eff" stroke-width="1">
-        <g opacity=".54"><circle r="112"/><ellipse rx="72" ry="112"/><ellipse rx="30" ry="112"/><ellipse rx="112" ry="40"/><ellipse rx="112" ry="75"/><path d="M-112 0H112"/></g>
-        <ellipse rx="180" ry="52" stroke="#80e4df"/><circle cx="-145" cy="-31" r="5" fill="#80e4df" stroke="none"/>
-        <circle cx="104" cy="42" r="5" fill="#fff"/>
-      </g>
-    </svg>
-    <h1>Inspect a URL</h1>
-    <p>Trace redirects, verify TLS and measure response times.</p>
-    <form method="post" id="inspect">{% csrf_token %}
-      <div class="search">
-        <svg aria-hidden="true"><use href="#globe"/></svg>
-        <input type="text" name="url" aria-label="Public URL" inputmode="url" required maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://example.com" value="{{ report.hops.0.url }}">
-        <button><span>Inspect</span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
-      </div>
-      <label><input type="checkbox" name="extended" {% if extended %}checked{% endif %}>Include network, registration and DNS details</label>
-      <p class="note">Optional lookups share IP and domain data with RIPEstat, registry services and your DNS resolver.</p>
-    </form>
-  </section>
-  {% if report.error %}<p class="error" role="alert">{{ report.error }}</p>{% endif %}
-  {% if files %}
-    <div class="heading"><h2>Inspection report</h2><time datetime="{{ report.generated_utc }}">{{ report.generated_utc|cut:"Z"|slice:":10" }} · {{ report.generated_utc|slice:"11:19" }} UTC</time></div>
-    <nav aria-label="Report navigation">
-      <strong>{{ report.measured_ms }} ms measured</strong>
-      {% if results|length > 1 %}{% for hop in results %}<a href="#hop-{{ forloop.counter }}">Hop {{ forloop.counter }} · {{ hop.status|default:"Incomplete" }}</a>{% endfor %}{% endif %}
-      <a href="#exports">Jump to downloads ↓</a>
+  <div class="options">
+    <input type="hidden" name="extended" value="{% if extended %}on{% else %}off{% endif %}">
+    <button type="button" id="extra" aria-pressed="{{ extended|yesno:'true,false,false' }}">Extra lookups</button>
+    <small>On inspection, include network, registration and DNS via RIPEstat, registry services and your resolver.</small>
+  </div>
+</form>
+{% if report.error %}<aside role="alert">{{ report.error }}</aside>{% endif %}
+{% if files %}
+<div class="tools" aria-label="Visible sections" role="group">
+  <small>Show</small>
+  {% for name in controls %}<button type="button" data-toggle="{{ name }}" aria-pressed="true">{{ name }}</button>{% endfor %}
+  <button type="button" id="reset">Show all</button>
+</div>
+{% for hop in results %}
+<article id="hop-{{ forloop.counter }}">
+  <header>
+    {% if results|length > 1 %}
+    <nav aria-label="Redirect navigation">
+      <button aria-label="Previous hop" data-step="-1" {% if forloop.first %}disabled{% endif %}>‹</button>
+      {{ forloop.counter }} / {{ results|length }}
+      <button aria-label="Next hop" data-step="1" {% if forloop.last %}disabled{% endif %}>›</button>
     </nav>
-    {% for hop in results %}
-      <article id="hop-{{ forloop.counter }}">
-        <div class="target">
-          <div class="meta">Hop {{ forloop.counter }} of {{ results|length }}
-            <span class="status {% if not hop.status or hop.status >= 400 %}failed{% elif hop.status >= 300 %}redirect{% endif %}">{% if hop.status %}HTTP {{ hop.status }}{% else %}Incomplete{% endif %}</span>
-          </div>
-          <h3>{{ hop.url }}</h3>
-        </div>
-        {% if hop.phases %}
-        <figure>
-          <figcaption>Request timing <strong>{{ hop.total_ms }} ms</strong></figcaption>
-          <div class="timeline" aria-hidden="true">{% for phase in hop.phases %}<span class="c{{ forloop.counter }}" style="flex-grow:{{ phase.percent }}"></span>{% endfor %}</div>
-          <div class="axis" aria-hidden="true"><span>0 ms</span><span>25%</span><span>50%</span><span>75%</span><span>{{ hop.total_ms }} ms</span></div>
-          <ol>{% for phase in hop.phases %}
-            <li class="c{{ forloop.counter }}"><span>{{ phase.name }}</span><b>{{ phase.ms }} ms</b> <small>{{ phase.percent }}%</small></li>
-          {% endfor %}</ol>
-          <p>Phases run from left to right. Timing ends when response headers arrive and excludes optional lookups.</p>
-        </figure>
-        {% endif %}
-        {% for title,rows in hop.groups %}
-        <section class="group">
-          <h4>{{ title }}</h4>
-          <dl>{% for label,value in rows %}
-            <div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
-          {% empty %}<div><dt>Details</dt><dd class="missing">Unavailable</dd></div>{% endfor %}</dl>
-        </section>
-        {% endfor %}
-      </article>
+    {% endif %}
+    <h1 tabindex="-1">{{ hop.url }}</h1>
+    {% if hop.phases %}<strong data-part="Timing">{{ hop.total_ms }} ms <small>to response headers</small></strong>{% endif %}
+  </header>
+  <div class="badges">
+    <span>{% if hop.status %}HTTP {{ hop.status }}{% else %}Incomplete{% endif %}</span>
+    {% with tls=hop.sections.TLS reg=hop.sections.Registration %}
+    {% if tls.protocol %}<span data-part="TLS">✓ {{ tls.protocol }}</span>{% endif %}
+    {% if tls.hostname_verified %}<span data-part="TLS">✓ Hostname verified</span>{% endif %}
+    {% if hop.sections.Connection.http_version %}<span data-part="Connection">{{ hop.sections.Connection.http_version }}</span>{% endif %}
+    {% if tls.days != None %}<span data-part="TLS" class="{% if tls.days <= 30 %}warn{% endif %}">Cert expires in {{ tls.days }} days</span>{% endif %}
+    {% if reg.dnssec_signed != None %}<span data-part="Registration">DNSSEC {{ reg.dnssec_signed|yesno:"on,off" }}</span>{% endif %}
+    {% endwith %}
+  </div>
+  {% if hop.phases %}
+  <figure data-part="Timing">
+    <h2>Timing</h2>
+    {% for phase in hop.phases %}
+    <div class="phase">
+      <span>{{ phase.name }}</span>
+      <div class="track"><i style="margin-left:{{ phase.start_percent }}%;width:{{ phase.percent }}%" title="{{ phase.percent }}%"></i></div>
+      <b>{{ phase.ms }} ms</b>
+    </div>
     {% endfor %}
-    <p class="hint">CDN and hosting labels are estimates. Only available fields are shown.</p>
-    <section id="exports">
-      <h2>Download report</h2>
-      <p>All formats include the same inspection. Review URLs and DNS records before sharing.</p>
-      <div class="files">
-        {% for file in files %}
-          <a href="{{ file.href }}" download="{{ file.name }}" aria-label="Download {{ file.ext }} report">
-            <b class="{{ file.ext }}">{{ file.ext }}</b>
-            <span>{% if file.ext == "JSON" %}Structured data{% elif file.ext == "CSV" %}Spreadsheet{% else %}Print report{% endif %}</span>
-            <svg aria-hidden="true"><use href="#download"/></svg>
-          </a>
-        {% endfor %}
-      </div>
-    </section>
-  {% else %}
-    <section class="features">
-      <div><svg aria-hidden="true"><use href="#globe"/></svg><h2>Network</h2><p>See which IP answered and follow each redirect.</p></div>
-      <div><svg aria-hidden="true"><use href="#lock"/></svg><h2>Certificate</h2><p>Check the issuer, expiry date and negotiated TLS version.</p></div>
-      <div><svg aria-hidden="true"><use href="#clock"/></svg><h2>Timing</h2><p>Compare DNS, TCP, TLS and HTTP durations for each hop.</p></div>
-    </section>
+    <div class="phase axis" aria-hidden="true"><div><span>0 ms</span>{% for tick in hop.ticks %}<span>{{ tick }} ms</span>{% endfor %}<span>{{ hop.total_ms }} ms</span></div></div>
+    <small>Each phase starts where the previous one ends. Times exclude extra lookups.</small>
+  </figure>
   {% endif %}
+  {% if hop.mismatch %}<aside data-part="DNS"><b>Heads-up</b> The connected IP {{ hop.mismatch }} differs from the displayed A records. DNS answers can change between lookups.</aside>{% endif %}
+  <div class="cards">
+    {% for title,rows in hop.groups %}
+    <section data-part="{{ title }}">
+      <h2>{{ title }}</h2>
+      <dl>{% for label,value in rows %}
+        <div><dt>{{ label }}</dt><dd {% if value == "✓ Yes" %}class="ok"{% elif value == "× No" %}class="warn"{% endif %}>{{ value|default_if_none:"—" }}</dd></div>
+      {% endfor %}</dl>
+      {% if title == "TLS" and hop.life %}
+      <div class="life">
+        <div><b>{{ hop.sections.TLS.days }} days left</b><small>{{ hop.life.days }}-day certificate</small></div>
+        <progress max="100" value="{{ hop.life.used }}" aria-label="Certificate lifetime elapsed"></progress>
+        <div><small>{{ hop.life.start }}</small><small>{{ hop.life.end }}</small></div>
+      </div>
+      {% endif %}
+    </section>
+    {% endfor %}
+  </div>
+  {% if hop.dns %}
+  <section class="dns" data-part="DNS">
+    <h2>DNS records · {{ hop.sections.Registration.domain|default:hop.url }}</h2>
+    <table>
+      <thead><tr><th>Type</th><th>Status</th><th>TTL</th><th>Answers</th></tr></thead>
+      <tbody>{% for row in hop.dns %}
+        <tr><th title="{{ row.name }}">{{ row.kind }}</th><td class="{% if row.status == 'ok' %}ok{% elif row.status == 'unavailable' %}warn{% endif %}">{{ row.status|default:"—" }}</td>
+        <td>{% if row.ttl_seconds != None %}{{ row.ttl_seconds }} s{% else %}—{% endif %}</td>
+        <td>{% for answer in row.answers %}<code>{{ answer }}</code>{% empty %}—{% endfor %}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </section>
+  {% endif %}
+</article>
+{% endfor %}
+<small>Extra lookups apply to the final host. Provider labels are estimates. A dash means unavailable or inapplicable.</small>
+<footer id="exports">
+  <div><h2>Download report</h2><small>All hops and collected fields, including hidden sections.</small></div>
+  {% for file in files %}<a href="{{ file.href }}" download="{{ file.name }}" aria-label="Download {{ file.ext }} report">↓ {{ file.ext }}</a>{% endfor %}
+</footer>
+{% else %}
+<section class="empty">
+  <h1>Inspect a public URL</h1>
+  <p>Enter a domain above to trace redirects, check certificates and measure each connection phase.</p>
+  <small>Query strings and fragments are omitted. Avoid sensitive URLs.</small>
+</section>
+{% endif %}
 </main>
-<footer class="wrap">No inspection history · Query strings and fragments omitted <a href="#top">Back to top ↑</a></footer>
-<script>
-  const form = document.querySelector('#inspect');
-  form.addEventListener('submit', () => {
-    form.querySelector('button span').textContent = 'Checking…';
-    form.querySelector('button').disabled = true;
-  });
-  window.addEventListener('pageshow', () => {
-    form.querySelector('button span').textContent = 'Inspect';
-    form.querySelector('button').disabled = false;
-  });
-</script>
+<script>{% include "inspector/dashboard.js" %}</script>
 </body>
 </html>

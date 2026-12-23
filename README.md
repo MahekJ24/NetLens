@@ -39,7 +39,7 @@ Open [NetLens on port 8000](http://127.0.0.1:8000/).
 
 ## Reading a report
 
-Enter a URL such as `https://example.com` and select **Inspect**. NetLens defaults to HTTPS when the scheme is omitted. Every hop is visible. Use the hop links to jump between redirects.
+Enter a URL such as `https://example.com` and select **Inspect**. NetLens defaults to HTTPS when the scheme is omitted. The final hop opens first. Use the arrows to review redirects. The Show buttons toggle individual sections without repeating requests or changing exports. The theme button switches between light and dark mode.
 
 | Section | What it shows |
 | --- | --- |
@@ -73,7 +73,7 @@ docker run --rm netlens python manage.py test -v 2
 
 ## Optional infrastructure details
 
-Select **Include network, registration and DNS details** to enrich the last validated host. The default inspection works without these services. Extra lookup time is excluded from the waterfall.
+Select **Extra lookups** before inspecting to enrich the last validated host. The default inspection works without these services. Extra lookup time is excluded from the waterfall.
 
 - RIPEstat receives the selected IPv4 address and returns routing information. NetLens shows the network prefix, announcing AS numbers and first AS holder. A possible host is a best-effort match against selected network names. CDN indicators suppress this estimate. Neither an AS holder nor a CDN identifies the origin with certainty.
 - NetLens uses a bundled public suffix list and IANA's RDAP directory to find the registry for a registrable domain. The registry receives the domain. Registrar, dates, status and DNSSEC delegation data depend on registry coverage. Personal contacts are excluded.
